@@ -575,3 +575,15 @@ A flag means "look at this", never "this plot is wrong". Rows are sorted worst f
 No imagery is downloaded. Esri World Imagery terms forbid systematically
 harvesting tiles and need a licence for commercial use, so bulk imagery checks
 stay off unless the company holds that licence. Tests: `tests/test_plot_qa.py` (24).
+
+### After an internal inspection: what changed
+
+```bash
+python scripts/run_plot_diff.py plots_before.geojson plots_after.geojson out/
+```
+
+Matches by `plot_id` and classifies each plot as unchanged (border moved at most
+5 m, area within 10%), small fix (at most 20 m, IoU at least 0.8), large fix, new,
+or missing. A plot that vanishes without `trang_thai = bo` or `gop` is flagged,
+and so is an engineer's status that the geometry contradicts ("kept" but moved
+40 m). Thresholds are first proposals. Tests: `tests/test_plot_diff.py` (18).
