@@ -9,6 +9,10 @@ requests>=2.31
 earthengine-api>=1.1.0
 geemap>=0.32.0
 
+# Portfolio polygon checks (scripts/run_plot_qa.py).
+shapely>=2.0
+pyproj>=3.4
+
 # Only needed to read local shapefiles or GeoPackages.
 # geopandas>=0.14
 
