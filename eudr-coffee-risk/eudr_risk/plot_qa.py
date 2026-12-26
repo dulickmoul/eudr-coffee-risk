@@ -52,7 +52,8 @@ DEFAULTS = dict(
     min_ha=0.05,          # smaller than a house garden: likely a drawing slip
     max_ha=20.0,          # far above a smallholding: likely merged plots
     dup_share=0.90,       # overlap of the smaller plot that counts as the same plot
-    overlap_share=0.05,   # overlap of the smaller plot worth a look
+    overlap_min_m2=0.01,  # any overlap above float noise counts: company rule, no overlap at all
+    min_gap_m=1.0,        # neighbouring plots must keep a gap (company rule). 1 m is a PROPOSAL, to confirm
     building_share=0.10,  # share of the plot under OSM buildings
     water_share=0.05,     # share of the plot under OSM water areas
     road_m=30.0,          # metres of public road running through the plot
@@ -70,7 +71,8 @@ FLAGS = {
     "OUTSIDE_PROVINCE": (5, "Tâm vườn nằm ngoài tỉnh: nghi đảo kinh/vĩ độ hoặc sai hệ tọa độ"),
     "DUPLICATE": (5, "Trùng gần hết với vườn khác: vẽ hai lần hoặc hai hộ khai cùng một vườn"),
     "WHISP_HIGH": (5, "Whisp/pipeline xếp rủi ro cao"),
-    "OVERLAP": (3, "Chồng lấn một phần với vườn khác"),
+    "OVERLAP": (3, "Chồng lấn với vườn khác (dù rất nhỏ): sửa ranh, chừa khe"),
+    "NO_GAP": (2, "Chạm hoặc sát vườn khác, chưa chừa khe: lùi ranh vào phía mình"),
     "WHISP_MORE_INFO": (2, "Whisp cần thêm bằng chứng"),
     "OSM_BUILDING": (2, "Đè lên nhà/khu dân cư trên OpenStreetMap"),
     "OSM_WATER": (2, "Đè lên sông, hồ trên OpenStreetMap"),
@@ -152,25 +154,38 @@ def check_geometry(plots, cfg):
 
 
 def check_overlaps(plots, rows, cfg):
-    """Pairwise overlaps through a spatial index: 6,000 plots take seconds, not hours."""
+    """Neighbours through a spatial index: 6,000 plots take seconds, not hours.
+
+    Company rule (26/12/2026): two plots never share a border and never overlap, however little.
+    DUPLICATE: overlap covers most of the smaller plot. OVERLAP: any other overlap above float noise.
+    NO_GAP: touching, or closer than min_gap_m, without overlapping.
+    """
     polys = [p for p in plots if p["geom_m"].geom_type in ("Polygon", "MultiPolygon") and p["geom_m"].area > 0]
     tree = STRtree([p["geom_m"] for p in polys])
+    gap = cfg["min_gap_m"]
     for i, a in enumerate(polys):
-        for j in tree.query(a["geom_m"], predicate="intersects"):
+        ga = a["geom_m"]
+        for j in tree.query(ga, predicate="dwithin", distance=gap) if gap > 0 else tree.query(ga, predicate="intersects"):
             j = int(j)
             if j <= i:
                 continue
             b = polys[j]
-            inter = a["geom_m"].intersection(b["geom_m"]).area
-            share = inter / min(a["geom_m"].area, b["geom_m"].area)
+            gb = b["geom_m"]
+            inter = ga.intersection(gb).area if ga.intersects(gb) else 0.0
+            share = inter / min(ga.area, gb.area)
             if share >= cfg["dup_share"]:
-                code = "DUPLICATE"
-            elif share >= cfg["overlap_share"]:
-                code = "OVERLAP"
+                code, note_a, note_b = "DUPLICATE", f"{b['plot_id']} ({share:.0%})", f"{a['plot_id']} ({share:.0%})"
+            elif inter > cfg["overlap_min_m2"]:
+                txt = f"{inter:.1f} m2, {share:.1%}"
+                code, note_a, note_b = "OVERLAP", f"{b['plot_id']} ({txt})", f"{a['plot_id']} ({txt})"
             else:
-                continue
-            _add(rows[a["plot_id"]], code, f"{b['plot_id']} ({share:.0%})")
-            _add(rows[b["plot_id"]], code, f"{a['plot_id']} ({share:.0%})")
+                d = ga.distance(gb)
+                if d >= gap and gap > 0:
+                    continue
+                txt = "chạm nhau" if d < 0.01 else f"cách {d:.1f} m"
+                code, note_a, note_b = "NO_GAP", f"{b['plot_id']} ({txt})", f"{a['plot_id']} ({txt})"
+            _add(rows[a["plot_id"]], code, note_a)
+            _add(rows[b["plot_id"]], code, note_b)
 
 
 def check_osm(plots, rows, osm_features, cfg):

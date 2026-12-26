@@ -562,19 +562,25 @@ python scripts/run_plot_qa.py plots.geojson out/ \
 ```
 
 Flags: self-intersecting shape, tiny or huge plot, centroid outside the province
-(usually swapped lon/lat), duplicate or overlapping plots, Whisp high / more info,
+(usually swapped lon/lat), duplicate or overlapping plots, plots touching or closer
+than `min_gap_m` to a neighbour, Whisp high / more info,
 OSM buildings, water or public roads inside the plot, derived yield outside
 0.5 - 6 t/ha, and declared area off by a unit slip (x10, x100, m2) or by 2x and 0.5 ha.
 Declared areas are usually spoken guesses at registration, so ordinary gaps are not
 flagged; the summary reports how many are round numbers as evidence of that.
 Every plot also gets a coffee-tree **estimate** (area x 1,110 or 1,330 trees/ha).
 
+Company rule (26/12/2026): neighbouring plots never share a border and never overlap,
+however little. So any overlap above float noise (`overlap_min_m2`) is `OVERLAP`, and
+plots that touch or sit closer than `min_gap_m` are `NO_GAP`. The 1 m gap is a proposal
+until the data team confirms the value.
+
 A flag means "look at this", never "this plot is wrong". Rows are sorted worst first.
 6,000 synthetic plots run in under a second.
 
 No imagery is downloaded. Esri World Imagery terms forbid systematically
 harvesting tiles and need a licence for commercial use, so bulk imagery checks
-stay off unless the company holds that licence. Tests: `tests/test_plot_qa.py` (24).
+stay off unless the company holds that licence. Tests: `tests/test_plot_qa.py` (31).
 
 ### After an internal inspection: what changed
 

@@ -53,6 +53,14 @@ F = [
     square("RECX10", X, Y + 0.04, 100),
     square("RECLOW", X, Y + 0.05, 100),
     square("ROAD", X, Y + 0.06, 100),
+    square("SLV_A", X, Y + 0.07, 100),
+    square("SLV_B", X + 99.5 * DX, Y + 0.07, 100),            # 0.5 m sliver overlap (0.5%)
+    square("TCH_A", X + 0.01, Y + 0.07, 100),
+    square("TCH_B", X + 0.01 + 100 * DX, Y + 0.07, 100),       # shared border
+    square("GAP_A", X + 0.02, Y + 0.07, 100),
+    square("GAP_B", X + 0.02 + 100.5 * DX, Y + 0.07, 100),     # 0.5 m gap: too close
+    square("FAR_A", X + 0.03, Y + 0.07, 100),
+    square("FAR_B", X + 0.03 + 103 * DX, Y + 0.07, 100),       # 3 m gap: fine
 ]
 
 OSM = [
@@ -89,7 +97,14 @@ check("yield computed", rows["OK"]["nang_suat_t_ha"], 2.8)
 check("duplicate A", flags("DUP_A"), {"DUPLICATE"})
 check("duplicate B names A", "DUP_A" in rows["DUP_B"]["details"], True)
 check("overlap", flags("OVL_A"), {"OVERLAP"})
-check("overlap share in details", "20%" in rows["OVL_B"]["details"], True)
+check("overlap share in details", "20.0%" in rows["OVL_B"]["details"], True)
+check("sliver overlap is still an overlap", flags("SLV_A"), {"OVERLAP"})
+check("sliver overlap names the other plot", "SLV_A" in rows["SLV_B"]["details"], True)
+check("shared border: no gap", flags("TCH_A"), {"NO_GAP"})
+check("shared border says touching", "chạm nhau" in rows["TCH_B"]["details"], True)
+check("0.5 m gap: no gap", flags("GAP_B"), {"NO_GAP"})
+check("3 m gap: clean", flags("FAR_A") | flags("FAR_B"), set())
+check("duplicate is not also no-gap", "NO_GAP" in flags("DUP_A"), False)
 check("tiny", flags("TINY"), {"GEOM_TINY"})
 check("huge", flags("HUGE"), {"GEOM_HUGE"})
 check("swapped lon/lat", "OUTSIDE_PROVINCE" in flags("SWAP"), True)
